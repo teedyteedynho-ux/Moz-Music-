@@ -1,22 +1,537 @@
+
 <!DOCTYPE html>
 <html lang="pt">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Moz Music</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MOZ MUSIC | O Som de Moçambique</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #101510;
+    color: white;
+}
+
+header {
+    background: #071b10;
+    padding: 25px 15px;
+    text-align: center;
+    border-bottom: 3px solid #16a34a;
+}
+
+header h1 {
+    color: #22c55e;
+    font-size: 32px;
+}
+
+header p {
+    margin-top: 8px;
+    color: #ddd;
+}
+
+nav {
+    background: #14251a;
+    padding: 14px;
+    text-align: center;
+}
+
+nav a {
+    color: white;
+    text-decoration: none;
+    margin: 0 12px;
+}
+
+main {
+    max-width: 1000px;
+    margin: 25px auto;
+    padding: 15px;
+}
+
+h2 {
+    color: #22c55e;
+    margin-bottom: 18px;
+}
+
+.music-card, .admin-box {
+    background: #1c2b20;
+    padding: 18px;
+    border-radius: 10px;
+    margin-bottom: 15px;
+    border: 1px solid #314b37;
+}
+
+.music-card h3 {
+    margin-bottom: 12px;
+    overflow-wrap: anywhere;
+}
+
+audio {
+    width: 100%;
+    margin: 10px 0;
+}
+
+.download {
+    display: inline-block;
+    background: #16a34a;
+    color: white;
+    text-decoration: none;
+    padding: 10px 15px;
+    border-radius: 5px;
+    margin-top: 8px;
+}
+
+.admin-box {
+    margin-top: 40px;
+}
+
+input {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin: 10px 0;
+    border-radius: 5px;
+    border: none;
+}
+
+button {
+    background: #16a34a;
+    color: white;
+    border: none;
+    padding: 12px 18px;
+    border-radius: 5px;
+    cursor: pointer;
+    margin: 5px 0;
+}
+
+button:hover, .download:hover {
+    background: #15803d;
+}
+
+#adminArea {
+    display: none;
+}
+
+#message {
+    margin-top: 12px;
+    color: #facc15;
+    overflow-wrap: anywhere;
+}
+
+footer {
+    background: #071b10;
+    text-align: center;
+    padding: 20px;
+    margin-top: 40px;
+    color: #bbb;
+}
+</style>
 </head>
 
 <body>
 
-  <h1>🎵 Moz Music</h1>
+<header>
+    <h1>MOZ MUSIC</h1>
+    <p>O Som de Moçambique</p>
 
-  <h2>Badjero ft. Helio Beatz</h2>
-  <p>Sopa</p>
+    <button onclick="mostrarLogin()">
+        Área do Administrador
+    </button>
+</header>
 
-  <audio controls>
-    <source src="Badjero%20ft.%20Helio%20Beatz%20Sopa.m4a" type="audio/mp4">
-    O seu navegador não suporta este leitor de áudio.
-  </audio>
+<nav>
+    <a href="#musicas">Músicas</a>
+    <a href="#administrador">Administrador</a>
+</nav>
+
+<main>
+
+    <section id="musicas">
+        <h2>Músicas disponíveis</h2>
+        <div id="musicList">
+            A carregar músicas...
+        </div>
+    </section>
+
+    <section class="admin-box" id="administrador" style="display: none;">
+        <h2>Área do Administrador</h2>
+
+        <div id="loginArea">
+            <p>Entre para enviar novas músicas.</p>
+
+            <input
+                type="email"
+                id="email"
+                placeholder="Seu e-mail"
+            >
+
+            <input
+                type="password"
+                id="password"
+                placeholder="Sua palavra-passe"
+            >
+
+            <button onclick="login()">Entrar</button>
+        </div>
+
+        <div id="adminArea">
+            <p>Administrador autenticado.</p>
+<input
+    type="text"
+    id="artistName"
+    placeholder="Nome do artista"
+>
+
+<input
+    type="text"
+    id="songTitle"
+    placeholder="Título da música"
+>
+<input
+    type="file"
+    id="coverFile"
+    accept="image/jpeg,image/png,image/webp"
+>
+
+            <input
+                type="file"
+                id="musicFile"
+                accept="audio/*"
+            >
+
+            <button onclick="uploadMusic()">Enviar música</button>
+            <button onclick="logout()">Sair</button>
+        </div>
+
+        <p id="message"></p>
+    </section>
+
+</main>
+
+<footer>
+    <p>MOZ MUSIC © 2026 - Música Moçambicana</p>
+</footer>
+
+<script>
+
+const SUPABASE_URL = "https://uizvqvnurnlolwclgwma.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Q9jaE2KXUYQt0FtS7OTk6A_wNKVQC4l";
+const BUCKET = "musicas";
+const ADMIN_ID = "7c98bd4d-6786-4b20-8c0b-a206ed181ab0";
+
+const db = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+const musicList = document.getElementById("musicList");
+const message = document.getElementById("message");
+
+function showMessage(text) {
+    message.textContent = text;
+}
+
+async function loadMusic() {
+    musicList.textContent = "A carregar músicas...";
+
+    const { data, error } = await db.storage
+        .from(BUCKET)
+        .list("", {
+            limit: 100,
+            sortBy: { column: "name", order: "desc" }
+        });
+
+    if (error) {
+        musicList.textContent = "Não foi possível carregar as músicas.";
+        console.error(error);
+        return;
+    }
+
+    const { data: info, error: infoError } = await db
+        .from("musicas_info")
+        .select("storage_path, artista, titulo, capa_path");
+    if (infoError) {
+        console.error("Erro ao carregar informações:", infoError);
+    }
+
+    const musicInfo = {};
+
+    (info || []).forEach(item => {
+        musicInfo[item.storage_path] = item;
+    });
+
+    const songs = (data || []).filter(file =>
+        file.name &&
+        !file.name.startsWith(".") &&
+        /\.(mp3|wav|m4a|ogg|aac|flac)$/i.test(file.name)
+    );
+
+    if (songs.length === 0) {
+        musicList.textContent = "Ainda não existem músicas publicadas.";
+        return;
+    }
+
+    musicList.innerHTML = "";
+
+    songs.forEach(file => {
+        const { data: publicData } = db.storage
+            .from(BUCKET)
+            .getPublicUrl(file.name);
+
+        const url = publicData.publicUrl;
+        const info = musicInfo[file.name];
+
+        const card = document.createElement("div");
+        card.className = "music-card";
+                if (info && info.capa_path) {
+            const { data: coverData } = db.storage
+                .from("capas")
+                .getPublicUrl(info.capa_path);
+
+            const cover = document.createElement("img");
+            cover.src = coverData.publicUrl;
+            cover.alt = "Capa de " + info.titulo;
+            cover.style.width = "100%";
+            cover.style.maxWidth = "220px";
+            cover.style.height = "220px";
+            cover.style.objectFit = "cover";
+            cover.style.borderRadius = "10px";
+            cover.style.marginBottom = "12px";
+
+            card.appendChild(cover);
+        }
+
+        const title = document.createElement("h3");
+        title.textContent = info
+            ? info.titulo
+            : file.name.replace(/^\d+-/, "");
+
+        const artist = document.createElement("p");
+        artist.textContent = info
+            ? "Artista: " + info.artista
+            : "Artista: Não informado";
+
+        const player = document.createElement("audio");
+        player.controls = true;
+        player.preload = "none";
+        player.src = url;
+
+        const download = document.createElement("a");
+        download.className = "download";
+        download.href = url + "?download";
+        download.textContent = "Baixar música";
+        download.setAttribute("download", "");
+
+        card.appendChild(title);
+        card.appendChild(artist);
+        card.appendChild(player);
+        card.appendChild(download);
+
+        musicList.appendChild(card);
+    });
+}
+
+async function login() {
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+
+    if (!email || !password) {
+        showMessage("Preencha o e-mail e a palavra-passe.");
+        return;
+    }
+
+    showMessage("A verificar os dados...");
+
+    const { data, error } = await db.auth.signInWithPassword({
+        email,
+        password
+    });
+
+    if (error) {
+        showMessage("Erro ao entrar: " + error.message);
+        return;
+    }
+
+    if (data.user.id !== ADMIN_ID) {
+        await db.auth.signOut();
+        showMessage("Esta conta não tem autorização de administrador.");
+        return;
+    }
+
+    document.getElementById("loginArea").style.display = "none";
+    document.getElementById("adminArea").style.display = "block";
+
+    showMessage("Entrada autorizada. Pode enviar músicas.");
+}
+
+
+async function uploadMusic() {
+    const fileInput = document.getElementById("musicFile");
+    const artistInput = document.getElementById("artistName");
+    const titleInput = document.getElementById("songTitle");
+    const coverInput = document.getElementById("coverFile");
+
+    const file = fileInput.files[0];
+    const cover = coverInput.files[0];
+    const artista = artistInput.value.trim();
+    const titulo = titleInput.value.trim();
+
+    if (!artista || !titulo) {
+        showMessage("Preencha o nome do artista e o título da música.");
+        return;
+    }
+
+    if (!file) {
+        showMessage("Escolha primeiro uma música.");
+        return;
+    }
+
+    if (!cover) {
+        showMessage("Escolha também a capa da música.");
+        return;
+    }
+
+    if (!file.type.startsWith("audio/")) {
+        showMessage("Escolha um ficheiro de áudio.");
+        return;
+    }
+
+    if (file.size > 50 * 1024 * 1024) {
+        showMessage("O ficheiro de áudio ultrapassa 50 MB.");
+        return;
+    }
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(cover.type)) {
+        showMessage("A capa deve estar em JPG, PNG ou WEBP.");
+        return;
+    }
+
+    if (cover.size > 5 * 1024 * 1024) {
+        showMessage("A capa ultrapassa o limite de 5 MB.");
+        return;
+    }
+
+    const { data: sessionData } = await db.auth.getSession();
+
+    if (!sessionData.session ||
+        sessionData.session.user.id !== ADMIN_ID) {
+        showMessage("Entre novamente com a conta de administrador.");
+        return;
+    }
+
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const fileName = Date.now() + "-" + safeName;
+
+    const safeCoverName = cover.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const coverName = Date.now() + "-" + safeCoverName;
+
+    showMessage("A enviar a capa da música...");
+
+    const { error: coverError } = await db.storage
+        .from("capas")
+        .upload(coverName, cover, {
+            cacheControl: "3600",
+            upsert: false
+        });
+
+    if (coverError) {
+        showMessage("Erro ao enviar a capa: " + coverError.message);
+        return;
+    }
+
+    showMessage("Capa enviada. Agora a enviar a música...");
+
+    const { error: uploadError } = await db.storage
+        .from(BUCKET)
+        .upload(fileName, file, {
+            cacheControl: "3600",
+            upsert: false
+        });
+
+    if (uploadError) {
+        showMessage("Erro ao enviar a música: " + uploadError.message);
+        return;
+    }
+
+    const { error: infoError } = await db
+        .from("musicas_info")
+        .insert([{
+            storage_path: fileName,
+            artista: artista,
+            titulo: titulo,
+            capa_path: coverName
+        }]);
+
+    if (infoError) {
+        showMessage("Os ficheiros foram enviados, mas houve um erro ao guardar os dados: " + infoError.message);
+        await loadMusic();
+        return;
+    }
+
+    showMessage("Música e capa publicadas com sucesso!");
+
+    fileInput.value = "";
+    coverInput.value = "";
+    artistInput.value = "";
+    titleInput.value = "";
+
+    await loadMusic();
+}
+
+
+async function logout() {
+    await db.auth.signOut();
+
+    document.getElementById("loginArea").style.display = "none";
+    document.getElementById("adminArea").style.display = "none";
+    document.getElementById("administrador").style.display = "none";
+
+    showMessage("Saiu da área de administrador.");
+}
+
+async function checkSession() {
+    const { data } = await db.auth.getSession();
+    const session = data.session;
+
+    if (session && session.user.id === ADMIN_ID) {
+        document.getElementById("loginArea").style.display = "none";
+        document.getElementById("adminArea").style.display = "block";
+    } else {
+        document.getElementById("loginArea").style.display = "block";
+        document.getElementById("adminArea").style.display = "none";
+    }
+}
+async function mostrarLogin() {
+    const area = document.getElementById("administrador");
+
+    area.style.display = "block";
+
+    await checkSession();
+
+    area.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+    });
+}
+db.auth.onAuthStateChange((event, session) => {
+    if (!session || session.user.id !== ADMIN_ID) {
+        document.getElementById("loginArea").style.display = "block";
+        document.getElementById("adminArea").style.display = "none";
+    }
+});
+
+checkSession();
+loadMusic();
+
+</script>
 
 </body>
 </html>
